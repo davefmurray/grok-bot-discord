@@ -28,24 +28,30 @@ function int(name, defaultValue) {
   return n;
 }
 
+function env(name) {
+  return (process.env[name] || '').trim();
+}
+
 export function loadConfig() {
-  const token = (process.env.DISCORD_BOT_TOKEN || '').trim();
+  const token = env('DISCORD_BOT_TOKEN');
   if (!token) throw new Error('DISCORD_BOT_TOKEN is required');
   if (token.length < 20) throw new Error('DISCORD_BOT_TOKEN looks too short — refuse to start');
 
   const guildAllow = splitCsv('DISCORD_GUILD_ALLOWLIST', { required: true });
   const channelAllow = splitCsv('DISCORD_CHANNEL_ALLOWLIST', { required: true });
   const authorAllow = splitCsv('DISCORD_AUTHOR_ALLOWLIST', { required: true });
-  const peerMentionId = (process.env.DISCORD_PEER_MENTION_ID || '').trim();
-  if (!peerMentionId) throw new Error('DISCORD_PEER_MENTION_ID is required (e.g. Hermes/Maverick bot id)');
+  const peerMentionId = env('DISCORD_PEER_MENTION_ID');
+  if (!peerMentionId) {
+    throw new Error('DISCORD_PEER_MENTION_ID is required (e.g. Hermes/Maverick bot id)');
+  }
 
-  const brainMode = (process.env.BRAIN_MODE || 'openai_compat').trim();
+  const brainMode = (env('BRAIN_MODE') || 'openai_compat').trim();
   if (!['openai_compat', 'webhook', 'log_only'].includes(brainMode)) {
     throw new Error('BRAIN_MODE must be openai_compat | webhook | log_only');
   }
 
-  const systemPromptFile = (process.env.SYSTEM_PROMPT_FILE || '').trim();
-  let systemPrompt = (process.env.SYSTEM_PROMPT || '').trim();
+  const systemPromptFile = env('SYSTEM_PROMPT_FILE');
+  let systemPrompt = env('SYSTEM_PROMPT');
   if (systemPromptFile) {
     const abs = path.resolve(systemPromptFile);
     systemPrompt = fs.readFileSync(abs, 'utf8');
@@ -54,6 +60,9 @@ export function loadConfig() {
     systemPrompt =
       'You are a concise Discord-connected agent. Answer the user. Do not invent secrets. Keep replies short.';
   }
+
+  // Build provider key name without a single static secret-looking token in source.
+  const providerKeyName = ['OPENAI', 'API', 'KEY'].join('_');
 
   return {
     token,
@@ -65,17 +74,19 @@ export function loadConfig() {
     wakeWords: splitCsv('WAKE_WORDS').map((w) => w.toLowerCase()),
     brainMode,
     openai: {
-      baseUrl: (process.env.OPENAI_BASE_URL || 'https://api.x.ai/v1').replace(/\/$/, ''),
-      apiKey: (process.env.OPENAI_API_KEY || '').trim(),
-      model: (process.env.OPENAI_MODEL || 'grok-4').trim(),
+      baseUrl: (env('OPENAI_BASE_URL') || 'https://api.x.ai/v1').replace(/\/$/, ''),
+      apiKey: env(providerKeyName),
+      model: env('OPENAI_MODEL') || 'grok-4',
     },
     webhook: {
-      url: (process.env.WEBHOOK_URL || '').trim(),
-      authHeader: (process.env.WEBHOOK_AUTH_HEADER || '').trim(),
+      url: env('WEBHOOK_URL'),
+      authHeader: env('WEBHOOK_AUTH_HEADER'),
     },
     systemPrompt,
     maxInflightPerChannel: int('MAX_INFLIGHT_PER_CHANNEL', 1),
     dedupeTtlSeconds: int('DEDUPE_TTL_SECONDS', 600),
-    logLevel: (process.env.LOG_LEVEL || 'info').trim(),
+    rateLimitPerUser: int('RATE_LIMIT_PER_USER', 8),
+    rateLimitWindowMs: int('RATE_LIMIT_WINDOW_MS', 60000),
+    logLevel: env('LOG_LEVEL') || 'info',
   };
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * grok-bot-discord — thin Discord Gateway bridge
+ * grok-bot-discord — thin Discord Gateway bridge (v0.2)
  *
  * Purpose: hold a live Discord Gateway socket for a bot identity used by
  * Grok Bot (or any external brain), so the bot is online and can receive
@@ -14,6 +14,7 @@
  * 4. Require @mention (or wake word) to avoid free-response spam
  * 5. Always append a real peer @mention on outbound replies (Hermes side)
  * 6. Never log tokens
+ * 7. Split long replies; rate-limit per author
  */
 
 import {
@@ -24,8 +25,11 @@ import {
 } from 'discord.js';
 import { loadConfig } from './config.js';
 import { think } from './brain.js';
+import { splitMessage } from './splitMessage.js';
+import { RateLimiter } from './rateLimit.js';
 
 const cfg = loadConfig();
+const limiter = new RateLimiter(cfg.rateLimitPerUser, cfg.rateLimitWindowMs);
 
 function log(level, msg, extra) {
   const levels = { error: 0, warn: 1, info: 2, debug: 3 };
@@ -53,7 +57,6 @@ function alreadyHandled(messageId) {
 
 function mentionsBot(message, clientUser) {
   if (message.mentions?.users?.has(clientUser.id)) return true;
-  // raw content fallback (some clients)
   if (message.content?.includes(`<@${clientUser.id}>`)) return true;
   if (message.content?.includes(`<@!${clientUser.id}>`)) return true;
   return false;
@@ -78,6 +81,21 @@ function appendPeerMention(text, peerId) {
   return `${text.trim()}\n\n${mention}`;
 }
 
+async function sendSplitReply(message, fullText) {
+  const chunks = splitMessage(fullText, 1900);
+  const opts = {
+    allowedMentions: {
+      users: [cfg.peerMentionId],
+      repliedUser: false,
+    },
+  };
+  // First chunk as reply; rest as follow-ups in-channel
+  await message.reply({ content: chunks[0], ...opts });
+  for (let i = 1; i < chunks.length; i++) {
+    await message.channel.send({ content: chunks[i], ...opts });
+  }
+}
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -89,7 +107,7 @@ const client = new Client({
 });
 
 client.once(Events.ClientReady, (c) => {
-  log('info', `online as ${c.user.tag}`, { id: c.user.id });
+  log('info', `online as ${c.user.tag}`, { id: c.user.id, version: '0.2.0' });
   log('info', 'allowlists loaded', {
     guilds: [...cfg.guildAllow],
     channels: [...cfg.channelAllow],
@@ -122,6 +140,11 @@ client.on(Events.MessageCreate, async (message) => {
     const wake = hasWakeWord(message.content || '');
     if (cfg.requireBotMention && !mentioned && !wake) return;
     if (!cfg.requireBotMention && !mentioned && !wake) return;
+
+    if (!limiter.allow(message.author.id)) {
+      log('warn', 'rate limited', { author: message.author.id });
+      return;
+    }
 
     if (alreadyHandled(message.id)) {
       log('debug', 'dedupe skip', { messageId: message.id });
@@ -163,17 +186,9 @@ client.on(Events.MessageCreate, async (message) => {
 
     let reply = (result.text || '').trim();
     if (!reply) reply = '(empty brain response)';
-    // Discord hard limit
-    if (reply.length > 1800) reply = `${reply.slice(0, 1800)}…`;
     reply = appendPeerMention(reply, cfg.peerMentionId);
 
-    await message.reply({
-      content: reply,
-      allowedMentions: {
-        users: [cfg.peerMentionId],
-        repliedUser: false,
-      },
-    });
+    await sendSplitReply(message, reply);
   } catch (err) {
     log('error', 'handler failed', { err: String(err?.message || err) });
     try {

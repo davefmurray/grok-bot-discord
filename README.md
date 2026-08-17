@@ -33,8 +33,10 @@ Built from a live JAX.LLC / Maverick HQ pattern (Aug 2026): Grok Bot CEO agent (
   - `openai_compat` — xAI / any OpenAI-compatible chat API
   - `webhook` — POST to your own inbox (Grok routine / custom service)
   - `log_only` — dry-run wiring test
+- Message split (~1900) + per-author rate limit (v0.2)
 - Screenshots + step-by-step Discord Developer Portal setup
 - Hermes coexistence notes
+- Honest comparison doc vs other community bridges
 
 ## Security (read this)
 
@@ -174,6 +176,7 @@ on MESSAGE_CREATE:
 | [docs/brain-backends.md](./docs/brain-backends.md) | openai_compat / webhook / log_only |
 | [docs/architecture.md](./docs/architecture.md) | Architecture notes |
 | [docs/launchd-macos.md](./docs/launchd-macos.md) | Optional KeepAlive on macOS |
+| [docs/COMPARISON.md](./docs/COMPARISON.md) | Honest matrix vs FlyOverCoderKY/discord-agent-bridge |
 | [docs/screenshots/](./docs/screenshots/) | Annotated diagrams |
 
 ## What this is not
