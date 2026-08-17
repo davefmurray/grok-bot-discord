@@ -1,0 +1,23 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+**/credentials*
+**/token*
+
+# Local runtime
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+logs/
+*.log
+
+# Editor
+.idea/
+.vscode/
+*.swp
