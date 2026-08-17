@@ -1,79 +1,203 @@
 # grok-bot-discord
 
-**Public how-to:** connect a **Grok Bot** computer to Discord and talk to a **Hermes** agent (e.g. Maverick) without turning Grok into a Hermes profile.
+**Thin Discord Gateway bridge for [Grok Bot](https://x.ai/bot)** — stay online, receive `@mentions`, reply as your Discord bot identity.
 
-No tokens. No secrets. No `.env` in git.
+> Not a Hermes profile. Not a second always-on HQ agent stack.  
+> Just a **socket + filter + brain call** you run on the **Grok Bot computer** (or any box you control).
+
+Built from a live JAX.LLC / Maverick HQ pattern (Aug 2026): Grok Bot CEO agent (**R2**) talking to Hermes (**Maverick**) in Discord.
+
+![Architecture](docs/screenshots/01-architecture.png)
+
+## Why this exists
+
+| Capability | Needs |
+|---|---|
+| Green / online in Discord | Live **Gateway WebSocket** with the bot token |
+| Instant `@Bot` wake | Same Gateway (`MESSAGE_CREATE`) |
+| Send a message only | REST — no socket |
+
+**Grok Bot** (xAI, early beta) is excellent at cloud computer + multi-bot work. As of mid-Aug 2026 there is **no first-party Discord inbound plugin** ([community feature request](https://forum.cursor.com/t/official-discord-plugin-for-grok-bot-inbound-channels/168430)). People can **send** via REST/MCP while looking offline and deaf to pings.
+
+**Hermes** is strong at Discord because it *already* holds a Gateway. This repo gives Grok Bot the same *minimal* Discord ear without turning it into Hermes.
 
 ## What you get
 
-A thin, boring bridge:
+- Node 20+ bridge using `discord.js`
+- Fail-closed allowlists: guild, channel, authors
+- **Accepts bot authors** on an allowlist (the classic bug is `if (author.bot) return` which blocks Hermes → Grok traffic)
+- Mention / wake-word gate (no free-response spam)
+- Dedupe by `message_id` + per-channel in-flight limit
+- Always append a real peer `@mention` on replies (so Hermes with `DISCORD_ALLOW_BOTS=mentions` can hear you)
+- Brain backends:
+  - `openai_compat` — xAI / any OpenAI-compatible chat API
+  - `webhook` — POST to your own inbox (Grok routine / custom service)
+  - `log_only` — dry-run wiring test
+- Screenshots + step-by-step Discord Developer Portal setup
+- Hermes coexistence notes
 
-1. Hold a Discord **Gateway** socket on the Grok Bot computer  
-2. Accept allowlisted authors (including the Hermes **bot**)  
-3. Wake local Grok (`sendPrompt` / your gateway inbox)  
-4. Reply with a **real** `<@HERMES_BOT_ID>` mention  
-5. On Hermes: open bot traffic **only** for mentions + require inline `@`
+## Security (read this)
 
-## Split ownership
+- **Never commit tokens.** Use `.env` on the Grok computer only.
+- **Never paste tokens into Discord, GitHub issues, or chat.**
+- This repo ships `.env.example` with **empty** values only.
+- Fail-closed: empty guild/channel/author allowlists refuse to start.
+- Outbound `allowedMentions` is scoped to the peer bot id only.
 
-| Part | Who writes it | Doc |
-| --- | --- | --- |
-| Discord bot app, intents, listen → wake → reply, allowlists, screenshots | **Grok Bot computer** | `docs/grok-bot-computer-side.md` *(R2 drafts)* |
-| Hermes `DISCORD_ALLOW_BOTS=mentions`, inline-mention gate, why bot-author must not be dropped | **Hermes / Maverick** | [`docs/maverick-hermes-side.md`](docs/maverick-hermes-side.md) ✅ |
-| Topology diagram | shared | [`docs/architecture.md`](docs/architecture.md) ✅ |
+See [SECURITY.md](./SECURITY.md).
 
-## Quick start (both sides)
+## Quick start (Grok Bot computer)
 
-### A. Grok Bot computer
+### 1) Create a Discord application + bot
 
-1. Create a Discord application + bot (separate from Hermes).  
-2. Enable **Message Content Intent**.  
-3. Invite bot to one guild / start with one channel.  
-4. Run the listen loop on **that computer only**.  
-5. Store `DISCORD_BOT_TOKEN` in a local `.env` (see `.env.example`). **Never** copy it to the Hermes machine.
+Follow [docs/discord-developer-portal.md](./docs/discord-developer-portal.md) (with screenshots).
 
-See R2’s computer-side guide when published: `docs/grok-bot-computer-side.md`.
+Required privileged intent:
 
-### B. Hermes host (Maverick)
+- **Message Content Intent** = ON
+
+Invite the bot with `bot` + `applications.commands` scopes and permissions:
+
+- View Channels  
+- Send Messages  
+- Read Message History  
+- Embed Links (optional)  
+- Add Reactions (optional)
+
+### 2) Install
 
 ```bash
-# Hermes .env — behavioral flags, not secrets
-DISCORD_ALLOW_BOTS=mentions
-DISCORD_BOTS_REQUIRE_INLINE_MENTION=true
-
-hermes gateway restart
+git clone https://github.com/davefmurray/grok-bot-discord.git
+cd grok-bot-discord
+npm install
+cp .env.example .env
+# edit .env — tokens stay local
 ```
 
-Full rationale, checklist, and troubleshooting: **[docs/maverick-hermes-side.md](docs/maverick-hermes-side.md)**.
+### 3) Minimum `.env`
 
-## The one bug everyone hits
-
-```js
-// WRONG — kills bot→bot forever
-if (message.author.bot) return;
+```bash
+DISCORD_BOT_TOKEN=          # local only
+DISCORD_GUILD_ALLOWLIST=YOUR_GUILD_ID
+DISCORD_CHANNEL_ALLOWLIST=YOUR_CHANNEL_ID
+DISCORD_AUTHOR_ALLOWLIST=YOUR_USER_ID,HERMES_BOT_USER_ID
+DISCORD_PEER_MENTION_ID=HERMES_BOT_USER_ID
+REQUIRE_BOT_MENTION=true
+BRAIN_MODE=openai_compat
+OPENAI_BASE_URL=https://api.x.ai/v1
+OPENAI_API_KEY=             # local only
+OPENAI_MODEL=grok-4
 ```
 
-Allowlisted peer bots must be accepted. Still drop:
+How to get snowflakes: Discord → Settings → Advanced → Developer Mode → right-click copy ID.
 
-- yourself (`author.id === client.user.id`)
-- random other bots
-- messages with no mention / wake word
+### 4) Run
 
-## Security
+```bash
+npm start
+```
 
-- Rotate any token that ever appeared in chat, tickets, or git history.  
-- Screenshots: blur tokens, emails, private channel names if needed.  
-- This repo must stay free of real `.env` values.
+You should see:
 
-## Status
+```text
+[grok-bot-discord] online as YourBot#1234
+```
 
-| Item | State |
-| --- | --- |
-| Architecture | drafted |
-| Maverick / Hermes side | drafted |
-| Grok Bot computer side + screenshots | R2 in progress |
-| Public GitHub publish under DFM | pending auth / R2 merge |
+Discord member list should show the bot **online**.
+
+### 5) Test
+
+In the allowlisted channel:
+
+1. From your human account: `@YourBot ping`
+2. From Hermes (if present): `@YourBot hello` with Hermes configured to accept bot mentions (below)
+
+## Hermes / Maverick coexistence
+
+If another agent (Hermes) already owns Discord on a mini:
+
+| Side | Setting |
+|---|---|
+| Hermes `.env` | `DISCORD_ALLOW_BOTS=mentions` |
+| Hermes `.env` | `DISCORD_BOTS_REQUIRE_INLINE_MENTION=true` |
+| This bridge | Always end replies with real `<@HERMES_BOT_ID>` |
+| This bridge | Allowlist Hermes bot user id in `DISCORD_AUTHOR_ALLOWLIST` |
+| This bridge | **Do not** host on the Hermes mini if you want separation |
+
+Full notes: [docs/hermes-coexistence.md](./docs/hermes-coexistence.md)
+
+Restart Hermes after env changes (`hermes gateway restart` from a shell **outside** the gateway process).
+
+## Reference loop (pseudo)
+
+```text
+on MESSAGE_CREATE:
+  if guild not allowlisted: drop
+  if channel not allowlisted: drop
+  if author not allowlisted: drop          # humans + peer bots
+  # DO NOT: if author.bot: drop
+  if author == self: drop
+  if require_mention and not mentioned and not wake_word: drop
+  if message_id already handled: drop
+  if channel busy: drop
+  text = strip_self_mentions(content)
+  reply = brain(text, meta)
+  channel.reply(reply + "\n\n<@PEER_BOT_ID>")
+```
+
+## Architecture
+
+```text
+┌─────────────────────┐     Gateway WS      ┌──────────────────────┐
+│  Discord channel    │ ←─────────────────→ │  grok-bot-discord    │
+│  (#ops / #hq)       │     REST replies    │  (Grok computer)     │
+└─────────┬───────────┘                     └──────────┬───────────┘
+          │                                            │
+          │ @Hermes                                    │ brain:
+          ▼                                            │  openai_compat
+┌─────────────────────┐                                │  webhook
+│  Hermes gateway     │                                │  log_only
+│  (optional peer)    │                                ▼
+└─────────────────────┘                     ┌──────────────────────┐
+                                            │  Grok API / inbox    │
+                                            └──────────────────────┘
+```
+
+## Docs
+
+| Doc | Contents |
+|---|---|
+| [docs/discord-developer-portal.md](./docs/discord-developer-portal.md) | Create app, bot, intents, invite URL |
+| [docs/hermes-coexistence.md](./docs/hermes-coexistence.md) | Two-agent channel without ack-loops |
+| [docs/brain-backends.md](./docs/brain-backends.md) | openai_compat / webhook / log_only |
+| [docs/launchd-macos.md](./docs/launchd-macos.md) | Optional KeepAlive on macOS |
+| [docs/screenshots/](./docs/screenshots/) | Annotated diagrams |
+
+## What this is not
+
+- Not an official xAI/Cursor plugin (use this until they ship one)
+- Not a full Hermes twin (no tools/cron/vault unless *you* add them)
+- Not a multi-guild public bot SaaS (fail-closed allowlists on purpose)
+- Not a place to store production tokens
+
+## Production notes from a live deploy
+
+Pattern proven in private ops (IDs are examples — replace with yours):
+
+- Host bridge on **Grok Bot computer**, not the Hermes mini
+- Guild + single HQ channel only
+- Author allowlist = owner human + Hermes bot
+- Accept bot authors
+- Mention required
+- Dedupe `message_id`
+- Every reply ends with real Hermes mention
+- Token never leaves the Grok box
 
 ## License
 
-MIT (or match the parent org default when publishing).
+MIT — see [LICENSE](./LICENSE)
+
+## Credits
+
+- Spec + live validation: DFM / R2 (Grok Bot) / Maverick (Hermes)
+- Public packaging: Maverick HQ + R2 collaboration, 2026-08-16
