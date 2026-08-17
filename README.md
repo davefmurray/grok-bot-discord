@@ -167,9 +167,12 @@ on MESSAGE_CREATE:
 
 | Doc | Contents |
 |---|---|
-| [docs/discord-developer-portal.md](./docs/discord-developer-portal.md) | Create app, bot, intents, invite URL |
+| [docs/grok-bot-computer-side.md](./docs/grok-bot-computer-side.md) | **Grok box** — socket, filters, brain, runbook |
+| [docs/maverick-hermes-side.md](./docs/maverick-hermes-side.md) | **Hermes box** — `ALLOW_BOTS=mentions`, anti-loop |
 | [docs/hermes-coexistence.md](./docs/hermes-coexistence.md) | Two-agent channel without ack-loops |
+| [docs/discord-developer-portal.md](./docs/discord-developer-portal.md) | Create app, bot, intents, invite URL |
 | [docs/brain-backends.md](./docs/brain-backends.md) | openai_compat / webhook / log_only |
+| [docs/architecture.md](./docs/architecture.md) | Architecture notes |
 | [docs/launchd-macos.md](./docs/launchd-macos.md) | Optional KeepAlive on macOS |
 | [docs/screenshots/](./docs/screenshots/) | Annotated diagrams |
 
