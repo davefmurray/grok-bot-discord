@@ -25,6 +25,7 @@ import {
 } from 'discord.js';
 import { loadConfig } from './config.js';
 import { think } from './brain.js';
+import { passesWakeGate } from './messageGate.js';
 import { splitMessage } from './splitMessage.js';
 import { RateLimiter } from './rateLimit.js';
 
@@ -138,8 +139,7 @@ client.on(Events.MessageCreate, async (message) => {
 
     const mentioned = mentionsBot(message, client.user);
     const wake = hasWakeWord(message.content || '');
-    if (cfg.requireBotMention && !mentioned && !wake) return;
-    if (!cfg.requireBotMention && !mentioned && !wake) return;
+    if (!passesWakeGate({ requireBotMention: cfg.requireBotMention, mentioned, wake })) return;
 
     if (!limiter.allow(message.author.id)) {
       log('warn', 'rate limited', { author: message.author.id });

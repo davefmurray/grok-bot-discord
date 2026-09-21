@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { splitMessage } from '../src/splitMessage.js';
 import { RateLimiter } from '../src/rateLimit.js';
+import { passesWakeGate } from '../src/messageGate.js';
 
 test('splitMessage keeps short text whole', () => {
   assert.deepEqual(splitMessage('hello'), ['hello']);
@@ -36,4 +37,11 @@ test('bot authors are not special-cased in allowlist model', () => {
     const allowed = authorAllow.has(c.id); // never: if (c.bot) drop
     assert.equal(allowed, c.ok, JSON.stringify(c));
   }
+});
+
+test('REQUIRE_BOT_MENTION=false allows allowlisted messages without a wake signal', () => {
+  assert.equal(passesWakeGate({ requireBotMention: false, mentioned: false, wake: false }), true);
+  assert.equal(passesWakeGate({ requireBotMention: true, mentioned: false, wake: false }), false);
+  assert.equal(passesWakeGate({ requireBotMention: true, mentioned: true, wake: false }), true);
+  assert.equal(passesWakeGate({ requireBotMention: true, mentioned: false, wake: true }), true);
 });
