@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * grok-bot-discord — thin Discord Gateway bridge (v0.2)
+ * grok-bot-discord — thin Discord Gateway bridge (v0.3)
  *
  * Purpose: hold a live Discord Gateway socket for a bot identity used by
  * Grok Bot (or any external brain), so the bot is online and can receive
@@ -109,7 +109,7 @@ const client = new Client({
 });
 
 client.once(Events.ClientReady, (c) => {
-  log('info', `online as ${c.user.tag}`, { id: c.user.id, version: '0.2.0' });
+  log('info', `online as ${c.user.tag}`, { id: c.user.id, version: '0.3.0' });
   log('info', 'allowlists loaded', {
     guilds: [...cfg.guildAllow],
     channels: [...cfg.channelAllow],

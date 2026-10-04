@@ -23,7 +23,7 @@ Built from a live JAX.LLC / Maverick HQ pattern (Aug 2026): Grok Bot CEO agent (
 
 ## What you get
 
-- Node 20+ bridge using `discord.js`
+- Node 22.19+ bridge using `discord.js`
 - Fail-closed allowlists: guild, channel, authors
 - **Accepts bot authors** on an allowlist (the classic bug is `if (author.bot) return` which blocks Hermes → Grok traffic)
 - Mention / wake-word gate (no free-response spam)

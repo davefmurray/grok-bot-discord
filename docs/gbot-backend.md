@@ -50,7 +50,7 @@ Use an absolute executable path; `~` is not expanded. `DISCORD_PEER_MENTION_ID` 
 
 The pinned CLI can use the existing Grok Bot app session. If the deployment already uses a localhost gateway/tunnel, the current CLI requires `GROK_BOT_ALLOW_LOCAL_GATEWAY=1` alongside its existing locally configured gateway URL/token. Keep credentials on the host. Do not enable the unrestricted-gateway escape hatch or copy production tokens to another machine.
 
-Setting the environment does not start a bot. When deploying, replace the existing bridge process; do not launch a second process for the same Discord identity. The code branch has not been deployed or configured against a live account.
+Setting the environment does not start a bot. When deploying, replace the existing bridge process; do not launch a second process for the same Discord identity. Publishing this release does not deploy it or configure a live account.
 
 ## How replies are matched
 

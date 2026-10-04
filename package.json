@@ -1,7 +1,7 @@
 {
   "name": "grok-bot-discord",
-  "version": "0.2.0",
-  "description": "Multi-agent Discord Gateway bridge for Grok Bot + Hermes — online presence, @mentions, bot-peer allowlists (does not blanket-drop bots).",
+  "version": "0.3.0",
+  "description": "Multi-agent Discord Gateway bridge for Grok Bot + Hermes \u2014 online presence, @mentions, bot-peer allowlists (does not blanket-drop bots).",
   "type": "module",
   "bin": {
     "grok-bot-discord": "./src/index.js"
@@ -12,7 +12,7 @@
     "check": "node --check src/index.js && node --check src/config.js && node --check src/brain.js && node --check src/gbot.js && node --check src/splitMessage.js && node --check src/rateLimit.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.19.0"
   },
   "license": "MIT",
   "repository": {
