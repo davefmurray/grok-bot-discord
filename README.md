@@ -28,8 +28,9 @@ Built from a live JAX.LLC / Maverick HQ pattern (Aug 2026): Grok Bot CEO agent (
 - **Accepts bot authors** on an allowlist (the classic bug is `if (author.bot) return` which blocks Hermes → Grok traffic)
 - Mention / wake-word gate (no free-response spam)
 - Dedupe by `message_id` + per-channel in-flight limit
-- Always append a real peer `@mention` on replies (so Hermes with `DISCORD_ALLOW_BOTS=mentions` can hear you)
+- Legacy brain modes append a peer `@mention`; `gbot` mode suppresses automatic handoffs
 - Brain backends:
+  - `gbot` — send to an actual existing Grok Bot through the community CLI ([setup and limits](docs/gbot-backend.md))
   - `openai_compat` — xAI / any OpenAI-compatible chat API
   - `webhook` — POST to your own inbox (Grok routine / custom service)
   - `log_only` — dry-run wiring test
@@ -47,6 +48,10 @@ Built from a live JAX.LLC / Maverick HQ pattern (Aug 2026): Grok Bot CEO agent (
 - Outbound `allowedMentions` is scoped to the peer bot id only.
 
 See [SECURITY.md](./SECURITY.md).
+
+## Connect to your existing Grok Bot
+
+Use the optional **`BRAIN_MODE=gbot`** backend to connect Discord to the Bot’s existing conversation, tools and context. It requires `grok-bot-cli@0.12.0` and Node 22.19+. It returns the first correlated reply; longer-running work and approvals continue in the Grok Bot app. [Configuration, verification and current limits](docs/gbot-backend.md).
 
 ## Quick start (Grok Bot computer)
 
@@ -173,7 +178,8 @@ on MESSAGE_CREATE:
 | [docs/maverick-hermes-side.md](./docs/maverick-hermes-side.md) | **Hermes box** — `ALLOW_BOTS=mentions`, anti-loop |
 | [docs/hermes-coexistence.md](./docs/hermes-coexistence.md) | Two-agent channel without ack-loops |
 | [docs/discord-developer-portal.md](./docs/discord-developer-portal.md) | Create app, bot, intents, invite URL |
-| [docs/brain-backends.md](./docs/brain-backends.md) | openai_compat / webhook / log_only |
+| [docs/brain-backends.md](./docs/brain-backends.md) | openai_compat / webhook / log_only / gbot |
+| [docs/gbot-backend.md](./docs/gbot-backend.md) | Existing Grok Bot integration, setup and limitations |
 | [docs/architecture.md](./docs/architecture.md) | Architecture notes |
 | [docs/launchd-macos.md](./docs/launchd-macos.md) | Optional KeepAlive on macOS |
 | [docs/COMPARISON.md](./docs/COMPARISON.md) | Honest matrix vs FlyOverCoderKY/discord-agent-bridge |

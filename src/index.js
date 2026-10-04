@@ -12,7 +12,7 @@
  *    (that is the classic bug that blocks Hermes/Maverick → Grok Bot traffic)
  * 3. Ignore self messages
  * 4. Require @mention (or wake word) to avoid free-response spam
- * 5. Always append a real peer @mention on outbound replies (Hermes side)
+ * 5. Legacy backends append a peer mention; gbot replies never auto-handoff
  * 6. Never log tokens
  * 7. Split long replies; rate-limit per author
  */
@@ -71,7 +71,6 @@ function hasWakeWord(content) {
 function stripBotMention(content, botId) {
   return content
     .replace(new RegExp(`<@!?${botId}>`, 'g'), '')
-    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -81,11 +80,14 @@ function appendPeerMention(text, peerId) {
   return `${text.trim()}\n\n${mention}`;
 }
 
-async function sendSplitReply(message, fullText) {
+async function sendSplitReply(message, fullText, handoff = true) {
+  // Peer gateways may inspect literal mention syntax even without Discord notifications.
+  if (!handoff) fullText = fullText.replace(/<@!?(\d+)>/g, '@user:$1');
   const chunks = splitMessage(fullText, 1900);
   const opts = {
     allowedMentions: {
-      users: [cfg.peerMentionId],
+      parse: [],
+      users: handoff ? [cfg.peerMentionId] : [],
       repliedUser: false,
     },
   };
@@ -118,6 +120,7 @@ client.once(Events.ClientReady, (c) => {
 });
 
 client.on(Events.MessageCreate, async (message) => {
+  let acquiredChannel;
   try {
     if (!message.guild) return; // v1: guild only
     if (!cfg.guildAllow.has(message.guild.id)) return;
@@ -138,16 +141,13 @@ client.on(Events.MessageCreate, async (message) => {
 
     const mentioned = mentionsBot(message, client.user);
     const wake = hasWakeWord(message.content || '');
-    if (cfg.requireBotMention && !mentioned && !wake) return;
-    if (!cfg.requireBotMention && !mentioned && !wake) return;
+    if ((cfg.requireBotMention || message.author.bot) && !mentioned && !wake) return;
+
+    pruneSeen();
+    if (seen.has(message.id)) return;
 
     if (!limiter.allow(message.author.id)) {
       log('warn', 'rate limited', { author: message.author.id });
-      return;
-    }
-
-    if (alreadyHandled(message.id)) {
-      log('debug', 'dedupe skip', { messageId: message.id });
       return;
     }
 
@@ -155,13 +155,17 @@ client.on(Events.MessageCreate, async (message) => {
     const current = inflight.get(channelId) || 0;
     if (current >= cfg.maxInflightPerChannel) {
       log('warn', 'channel busy; drop', { channelId });
+      if (!message.author.bot) {
+        await message.reply({ content: 'The bridge is waiting for a reply. This message was not sent; try again when it finishes.', allowedMentions: { parse: [], repliedUser: false } });
+      }
       return;
     }
+    alreadyHandled(message.id);
     inflight.set(channelId, current + 1);
+    acquiredChannel = channelId;
 
     const text = stripBotMention(message.content || '', client.user.id);
     if (!text) {
-      inflight.set(channelId, (inflight.get(channelId) || 1) - 1);
       return;
     }
 
@@ -169,7 +173,6 @@ client.on(Events.MessageCreate, async (message) => {
       author: message.author.id,
       bot: message.author.bot,
       messageId: message.id,
-      preview: text.slice(0, 80),
     });
 
     await message.channel.sendTyping().catch(() => {});
@@ -186,24 +189,21 @@ client.on(Events.MessageCreate, async (message) => {
 
     let reply = (result.text || '').trim();
     if (!reply) reply = '(empty brain response)';
-    reply = appendPeerMention(reply, cfg.peerMentionId);
+    if (result.handoff !== false) reply = appendPeerMention(reply, cfg.peerMentionId);
 
-    await sendSplitReply(message, reply);
+    await sendSplitReply(message, reply, result.handoff !== false);
   } catch (err) {
-    log('error', 'handler failed', { err: String(err?.message || err) });
+    log('error', 'handler failed', { messageId: message.id, type: err?.name || 'Error' });
     try {
       await message.reply({
-        content: appendPeerMention(
-          `Bridge error: ${String(err?.message || err).slice(0, 200)}`,
-          cfg.peerMentionId,
-        ),
-        allowedMentions: { users: [cfg.peerMentionId], repliedUser: false },
+        content: 'The bridge could not finish this reply. Check the bridge host and Grok Bot conversation before resending.',
+        allowedMentions: { parse: [], repliedUser: false },
       });
     } catch {
       /* ignore */
     }
   } finally {
-    const channelId = message.channel?.id;
+    const channelId = acquiredChannel;
     if (channelId) {
       const n = inflight.get(channelId) || 1;
       inflight.set(channelId, Math.max(0, n - 1));

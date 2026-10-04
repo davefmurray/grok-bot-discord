@@ -1,3 +1,5 @@
+import { thinkGbot } from './gbot.js';
+
 /**
  * Brain backends for the Discord bridge.
  *
@@ -9,6 +11,7 @@
  */
 
 export async function think(cfg, payload) {
+  if (cfg.brainMode === 'gbot') return thinkGbot(cfg, payload);
   if (cfg.brainMode === 'log_only') {
     return {
       text: `[log_only] heard from ${payload.authorTag}: ${payload.text.slice(0, 200)}`,

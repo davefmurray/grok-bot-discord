@@ -21,7 +21,7 @@ The bridge **refuses to start** if:
 - guild allowlist empty
 - channel allowlist empty
 - author allowlist empty
-- peer mention id missing
+- peer mention id missing (except `gbot`, which disables handoffs)
 
 That prevents “open bot on the whole internet” accidents.
 
@@ -31,7 +31,9 @@ Message Content Intent is required for reliable mention text. Only enable intent
 
 ## Logging
 
-The bridge logs message ids, author ids, and short previews. It does **not** log token values. Still avoid putting secrets in message content.
+The bridge logs message ids, author ids, and error categories. Message previews and raw backend error bodies are not logged or posted by the handler. Still avoid putting secrets in message content.
+
+The optional `gbot` backend grants allowlisted Discord authors access to the selected Bot’s existing context and capabilities. Use a dedicated target appropriate for everyone who can read the channel. Grok approvals remain in the Grok app; no approval bypass is added. See [integration limits](docs/gbot-backend.md).
 
 ## Reporting
 

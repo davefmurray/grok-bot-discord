@@ -40,14 +40,32 @@ export function loadConfig() {
   const guildAllow = splitCsv('DISCORD_GUILD_ALLOWLIST', { required: true });
   const channelAllow = splitCsv('DISCORD_CHANNEL_ALLOWLIST', { required: true });
   const authorAllow = splitCsv('DISCORD_AUTHOR_ALLOWLIST', { required: true });
+  const brainMode = (env('BRAIN_MODE') || 'openai_compat').trim();
   const peerMentionId = env('DISCORD_PEER_MENTION_ID');
-  if (!peerMentionId) {
+  if (!peerMentionId && brainMode !== 'gbot') {
     throw new Error('DISCORD_PEER_MENTION_ID is required (e.g. Hermes/Maverick bot id)');
   }
 
-  const brainMode = (env('BRAIN_MODE') || 'openai_compat').trim();
-  if (!['openai_compat', 'webhook', 'log_only'].includes(brainMode)) {
-    throw new Error('BRAIN_MODE must be openai_compat | webhook | log_only');
+  if (!['openai_compat', 'webhook', 'log_only', 'gbot'].includes(brainMode)) {
+    throw new Error('BRAIN_MODE must be openai_compat | webhook | log_only | gbot');
+  }
+
+  const gbot = {
+    binary: env('GBOT_BIN') || 'gbot',
+    target: env('GBOT_TARGET_ID'),
+    timeoutMs: int('GBOT_TIMEOUT_MS', 120000),
+    pollMs: int('GBOT_POLL_MS', 2000),
+  };
+  if (brainMode === 'gbot') {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,199}$/.test(gbot.target)) throw new Error('GBOT_TARGET_ID must be a stable bot id (not a name)');
+    if (new Set(guildAllow).size !== 1 || new Set(channelAllow).size !== 1) {
+      throw new Error('gbot mode requires exactly one guild and channel to avoid shared-conversation leaks');
+    }
+    if (!Number.isInteger(gbot.timeoutMs) || gbot.timeoutMs < 1000 || gbot.timeoutMs > 300000 ||
+        !Number.isInteger(gbot.pollMs) || gbot.pollMs < 250 || gbot.pollMs > gbot.timeoutMs) {
+      throw new Error('gbot timeout must be 1000–300000 ms; polling must be 250 ms or more and no longer than timeout');
+    }
+    if (int('MAX_INFLIGHT_PER_CHANNEL', 1) !== 1) throw new Error('gbot mode requires MAX_INFLIGHT_PER_CHANNEL=1');
   }
 
   const systemPromptFile = env('SYSTEM_PROMPT_FILE');
@@ -73,6 +91,7 @@ export function loadConfig() {
     requireBotMention: bool('REQUIRE_BOT_MENTION', true),
     wakeWords: splitCsv('WAKE_WORDS').map((w) => w.toLowerCase()),
     brainMode,
+    gbot,
     openai: {
       baseUrl: (env('OPENAI_BASE_URL') || 'https://api.x.ai/v1').replace(/\/$/, ''),
       apiKey: env(providerKeyName),

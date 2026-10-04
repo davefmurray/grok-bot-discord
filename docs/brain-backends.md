@@ -58,3 +58,7 @@ Dry-run. Replies with a short echo. Use to validate Discord online presence and 
 ```bash
 BRAIN_MODE=log_only
 ```
+
+## `gbot`
+
+Connect to an existing individual Grok Bot through `grok-bot-cli@0.12.0`. Uses its existing authentication, conversation and tools. No model API key needed. One channel/target pair; returns the first request-correlated text reply, which may be progress rather than completion. Approvals and later replies stay in the app. See [setup and limitations](gbot-backend.md).
